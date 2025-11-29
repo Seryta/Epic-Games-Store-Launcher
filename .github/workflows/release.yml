@@ -9,11 +9,13 @@ on:
       - .github/workflows/*
       - README.md
       - assets/*
+  release:
+    types: [created, published, prereleased]
 env:
   PYTHON_VER: 3.8
 jobs:
   deps:
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'release' && github.event.release.target_commitish == 'result') }}
     name: "Build"
     runs-on: windows-latest
     steps:
@@ -48,12 +50,23 @@ jobs:
           git clone https://github.com/Garulf/flow_commands/ bin
           pip install -r ./bin/requirements.txt
           python ./bin/commands.py package -n "${{github.event.repository.name}}.zip"
-      - name: Publish
+      - name: Publish (push)
+        if: ${{ github.event_name != 'release' }}
         uses: softprops/action-gh-release@v1
         with:
           draft: false
           files: "./${{github.event.repository.name}}.zip"
           tag_name: "v${{steps.version.outputs.prop}}"
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish (release on result)
+        if: ${{ github.event_name == 'release' && github.event.release.target_commitish == 'result' }}
+        uses: softprops/action-gh-release@v1
+        with:
+          draft: false
+          files: "./${{github.event.repository.name}}.zip"
+          upload_url: ${{ github.event.release.upload_url }}
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
